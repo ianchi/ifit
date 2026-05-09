@@ -37,6 +37,7 @@ FTMS_SERVICE_UUID = bt16(0x1826)
 
 FITNESS_MACHINE_FEATURE_UUID = bt16(0x2ACC)
 TREADMILL_DATA_UUID = bt16(0x2ACD)
+TRAINING_STATUS_UUID = bt16(0x2AD3)
 FITNESS_MACHINE_CONTROL_POINT_UUID = bt16(0x2AD9)
 FITNESS_MACHINE_STATUS_UUID = bt16(0x2ADA)
 SUPPORTED_SPEED_RANGE_UUID = bt16(0x2AD4)
@@ -56,10 +57,28 @@ class ControlPointOpcode(IntEnum):
     """Fitness Machine Control Point opcodes used by the relay."""
 
     REQUEST_CONTROL = 0x00
+    # RESET = 0x01 # not implemented
     SET_TARGET_SPEED = 0x02
     SET_TARGET_INCLINE = 0x03
+    # SET_TARGET_HEART_RATE = 0x06 # not implemented
     START_OR_RESUME = 0x07
     STOP_OR_PAUSE = 0x08
+
+    # not implemented
+    # SET_TARGETED_EXPENDED_ENERGY = 0x09
+    # SET_TARGETED_NUMBER_OF_STEPS = 0x0A
+    # SET_TARGETED_NUMBER_OF_STRIDES = 0x0B
+    # SET_TARGETED_DISTANCE = 0x0C
+    # SET_TARGETED_TRAINING_TIME = 0x0D
+    # SET_TARGETED_TIME_IN_TWO_HR_ZONES = 0x0E
+    # SET_TARGETED_TIME_IN_THREE_HR_ZONES = 0x0F
+    # SET_TARGETED_TIME_IN_FIVE_HR_ZONES = 0x10
+    # SET_INDOOR_BIKE_SIMULATION_PARAMETERS = 0x11
+    # SET_WHEEL_CIRCUMFERENCE = 0x12
+    # SPIN_DOWN_CONTROL = 0x13
+    # SET_TARGETED_CADENCE = 0x14
+
+
     RESPONSE_CODE = 0x80
 
 
@@ -71,6 +90,8 @@ class ControlPointResult(IntEnum):
     INVALID_PARAMETER = 0x03
     OPERATION_FAILED = 0x04
 
+    # CONTROL_NOT_PERMITTED = 0x05 # not implemented
+
 
 class FitnessMachineStatus(IntEnum):
     """Fitness Machine Status opcodes used by the relay."""
@@ -80,6 +101,25 @@ class FitnessMachineStatus(IntEnum):
     STARTED_OR_RESUMED = 0x04
     TARGET_SPEED_CHANGED = 0x05
     TARGET_INCLINE_CHANGED = 0x06
+
+
+class TrainingStatus(IntEnum):
+    """Training Status field values (FTMS Table 4.13)."""
+
+    OTHER = 0x00
+    IDLE = 0x01
+    WARMING_UP = 0x02
+    LOW_INTENSITY_INTERVAL = 0x03
+    HIGH_INTENSITY_INTERVAL = 0x04
+    RECOVERY_INTERVAL = 0x05
+    ISOMETRIC = 0x06
+    HEART_RATE_CONTROL = 0x07
+    FITNESS_TEST = 0x08
+    COOL_DOWN = 0x0B
+    WATT_CONTROL = 0x0C
+    MANUAL_MODE = 0x0D
+    PRE_WORKOUT = 0x0E
+    POST_WORKOUT = 0x0F
 
 
 class FtmsRanges(BaseModel):
@@ -245,9 +285,14 @@ def encode_status_started() -> bytes:
     return pack("<B", FitnessMachineStatus.STARTED_OR_RESUMED)
 
 
-def encode_status_stopped() -> bytes:
-    """Encode stopped/paused fitness machine status."""
-    return pack("<B", FitnessMachineStatus.STOPPED_OR_PAUSED)
+def encode_status_stopped(*, is_pause: bool = False) -> bytes:
+    """Encode stopped/paused fitness machine status with control parameter.
+
+    Args:
+        is_pause: If True, encode as pause (0x02); otherwise as stop (0x01).
+    """
+    control_param = 0x02 if is_pause else 0x01
+    return pack("<BB", FitnessMachineStatus.STOPPED_OR_PAUSED, control_param)
 
 
 def encode_status_safety_key() -> bytes:
@@ -281,3 +326,16 @@ def encode_status_target_incline_changed(incline_percent: float) -> bytes:
     incline_degrees = math.degrees(math.atan(incline_percent / 100.0))
     incline_raw = max(-32768, min(round(incline_degrees * 10), 32767))
     return pack("<Bh", FitnessMachineStatus.TARGET_INCLINE_CHANGED, incline_raw)
+
+
+def encode_training_status(status: TrainingStatus) -> bytes:
+    """Encode Training Status characteristic value.
+
+    Format: Flags (uint8) + Training Status (uint8).
+    Flags bit 0 = Training Status String Present (always 0 here).
+
+    Args:
+        status: The current training status value.
+    """
+    flags = 0x00  # No training status string present
+    return pack("<BB", flags, int(status))

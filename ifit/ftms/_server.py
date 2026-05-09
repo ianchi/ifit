@@ -39,10 +39,12 @@ from ._ftms import (
     SOFTWARE_REVISION_UUID,
     SUPPORTED_INCLINE_RANGE_UUID,
     SUPPORTED_SPEED_RANGE_UUID,
+    TRAINING_STATUS_UUID,
     TREADMILL_DATA_UUID,
     ControlPointOpcode,
     ControlPointResult,
     FtmsRanges,
+    TrainingStatus,
     encode_control_point_response,
     encode_fitness_machine_feature,
     encode_status_safety_key,
@@ -52,6 +54,7 @@ from ._ftms import (
     encode_status_target_speed_changed,
     encode_supported_incline_range,
     encode_supported_speed_range,
+    encode_training_status,
     encode_treadmill_data,
 )
 
@@ -113,6 +116,9 @@ class FtmsBleRelay:
         self._status_value = bytearray(b"\x00")
         self._control_point_value = bytearray(b"\x00")
         self._treadmill_value = bytearray(b"")
+        self._training_status_value = bytearray(
+            encode_training_status(TrainingStatus.IDLE)
+        )
         self._feature_value = bytearray(self._build_feature_value())
         self._supported_speed_range = bytearray(encode_supported_speed_range(self._ranges))
         self._supported_incline_range = bytearray(encode_supported_incline_range(self._ranges))
@@ -310,6 +316,14 @@ class FtmsBleRelay:
                     "Permissions": GATTAttributePermissions.readable,
                     "Value": self._status_value,
                 },
+                TRAINING_STATUS_UUID: {
+                    "Properties": (
+                        GATTCharacteristicProperties.read
+                        | GATTCharacteristicProperties.notify
+                    ),
+                    "Permissions": GATTAttributePermissions.readable,
+                    "Value": self._training_status_value,
+                },
             },
         }
 
@@ -405,6 +419,9 @@ class FtmsBleRelay:
         self._notify_characteristic(
             FTMS_SERVICE_UUID, FITNESS_MACHINE_STATUS_UUID, self._status_value
         )
+
+        # Send training status notification
+        self._notify_training_status(TrainingStatus.WARMING_UP)
         LOGGER.info("Sent started notification")
 
     def _handle_stop_or_pause(self, opcode: int, value: bytes) -> None:
@@ -416,10 +433,12 @@ class FtmsBleRelay:
         """
         # Per spec, may include Control Information byte (0x01=Stop, 0x02=Pause)
         pause_mode = Mode.PAUSE  # Default to pause
+        is_pause = True
         if len(value) >= 2:  # noqa: PLR2004
             control_param = value[1]
             if control_param == 0x01:
                 pause_mode = Mode.IDLE
+                is_pause = False
 
         LOGGER.info("Client requested stop/pause (mode=%s)", pause_mode)
         self._schedule_task(
@@ -428,12 +447,16 @@ class FtmsBleRelay:
         )
         self._send_control_point_response(opcode, result=ControlPointResult.SUCCESS)
 
-        # Send status notification
-        status = encode_status_stopped()
+        # Send status notification (includes control parameter per FTMS spec)
+        status = encode_status_stopped(is_pause=is_pause)
         self._status_value = bytearray(status)
         self._notify_characteristic(
             FTMS_SERVICE_UUID, FITNESS_MACHINE_STATUS_UUID, self._status_value
         )
+
+        # Send training status notification
+        training = TrainingStatus.IDLE if not is_pause else TrainingStatus.OTHER
+        self._notify_training_status(training)
         LOGGER.info("Sent stopped notification")
 
     def _handle_target_value(
@@ -461,6 +484,11 @@ class FtmsBleRelay:
             unit: Unit string for logging (e.g., "kph", "%")
         """
         if len(value) < TARGET_VALUE_LENGTH:
+            LOGGER.warning(
+                "Invalid control point value length %d for %s target",
+                len(value),
+                characteristic_name.lower(),
+            )
             self._send_control_point_response(
                 opcode,
                 result=ControlPointResult.INVALID_PARAMETER,
@@ -546,6 +574,18 @@ class FtmsBleRelay:
             LOGGER.debug("Sent notification for %s (%d bytes)", char_uuid, len(value))
         else:
             LOGGER.error("Characteristic %s not found", char_uuid)
+
+    def _notify_training_status(self, status: TrainingStatus) -> None:
+        """Update and notify the Training Status characteristic.
+
+        Args:
+            status: The new training status value.
+        """
+        self._training_status_value = bytearray(encode_training_status(status))
+        self._notify_characteristic(
+            FTMS_SERVICE_UUID, TRAINING_STATUS_UUID, self._training_status_value
+        )
+        LOGGER.debug("Training status updated: %s", status.name)
 
     def _send_control_point_response(
         self,
@@ -639,7 +679,7 @@ class FtmsBleRelay:
             speed_kph=current_kph,
             incline_percent=current_incline,
             distance_m=distance,
-            heart_rate_bpm=heart_rate if heart_rate else None,
+            heart_rate_bpm=None,
         )
 
         # Update and notify treadmill data
@@ -687,7 +727,7 @@ class FtmsBleRelay:
         self._last_target_incline = target_incline
 
     def _update_status(self, mode: object) -> None:
-        """Update fitness machine status based on mode.
+        """Update fitness machine status and training status based on mode.
 
         Args:
             mode: The current iFit mode
@@ -700,6 +740,12 @@ class FtmsBleRelay:
         self._notify_characteristic(
             FTMS_SERVICE_UUID, FITNESS_MACHINE_STATUS_UUID, self._status_value
         )
+
+        # Also update training status based on mode
+        training = self._training_status_from_mode(mode)
+        if training is not None:
+            self._notify_training_status(training)
+
         LOGGER.info("Sent status notification: mode=%s", mode)
 
     @staticmethod
@@ -707,7 +753,7 @@ class FtmsBleRelay:
         """Build the FTMS feature bitfield payload."""
         return encode_fitness_machine_feature(
             supports_inclination=True,
-            supports_heart_rate=True,
+            supports_heart_rate=False,
             supports_total_distance=True,
             supports_speed_target=True,
             supports_incline_target=True,
@@ -759,6 +805,22 @@ class FtmsBleRelay:
                 return encode_status_safety_key()
             if mode in {Mode.ACTIVE, Mode.WARMUP}:
                 return encode_status_started()
-            if mode in {Mode.PAUSE, Mode.SUMMARY, Mode.IDLE}:
-                return encode_status_stopped()
+            if mode == Mode.PAUSE:
+                return encode_status_stopped(is_pause=True)
+            if mode in {Mode.SUMMARY, Mode.IDLE}:
+                return encode_status_stopped(is_pause=False)
+        return None
+
+    @staticmethod
+    def _training_status_from_mode(mode: object) -> TrainingStatus | None:
+        """Map iFit mode values to FTMS training status."""
+        if isinstance(mode, Mode):
+            if mode == Mode.WARMUP:
+                return TrainingStatus.WARMING_UP
+            if mode == Mode.ACTIVE:
+                return TrainingStatus.MANUAL_MODE
+            if mode == Mode.PAUSE:
+                return TrainingStatus.OTHER
+            if mode in {Mode.SUMMARY, Mode.IDLE, Mode.MISSING_SAFETY_KEY}:
+                return TrainingStatus.IDLE
         return None

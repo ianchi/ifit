@@ -5,6 +5,7 @@ from ._ftms import (
     ControlPointResult,
     FitnessMachineStatus,
     FtmsRanges,
+    TrainingStatus,
     encode_control_point_response,
     encode_fitness_machine_feature,
     encode_status_safety_key,
@@ -14,6 +15,7 @@ from ._ftms import (
     encode_status_target_speed_changed,
     encode_supported_incline_range,
     encode_supported_speed_range,
+    encode_training_status,
     encode_treadmill_data,
 )
 from ._server import FtmsBleRelay, FtmsConfig
@@ -25,6 +27,7 @@ __all__ = [
     "FtmsBleRelay",
     "FtmsConfig",
     "FtmsRanges",
+    "TrainingStatus",
     "encode_control_point_response",
     "encode_fitness_machine_feature",
     "encode_status_safety_key",
@@ -34,5 +37,6 @@ __all__ = [
     "encode_status_target_speed_changed",
     "encode_supported_incline_range",
     "encode_supported_speed_range",
+    "encode_training_status",
     "encode_treadmill_data",
 ]

@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import logging
 import sys
+from datetime import datetime
+from pathlib import Path
 
 from ._device import activate, get_values, set_values, show_info
 from ._discovery import discover_activation_code, scan_devices
@@ -183,7 +185,34 @@ def main() -> None:
 
     # Configure logging based on --debug flag
     if args.debug:
-        logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
+        # Debug mode: log to both console and file
+        log_format = "%(asctime)s - %(levelname)s - %(name)s - %(message)s"
+        
+        # Create logs directory if it doesn't exist
+        log_dir = Path.cwd() / "logs"
+        log_dir.mkdir(exist_ok=True)
+        
+        # Create log filename with timestamp
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        log_file = log_dir / f"ifit_debug_{timestamp}.log"
+        
+        # Configure root logger
+        logger = logging.getLogger()
+        logger.setLevel(logging.DEBUG)
+        
+        # Console handler
+        console_handler = logging.StreamHandler()
+        console_handler.setLevel(logging.DEBUG)
+        console_handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        logger.addHandler(console_handler)
+        
+        # File handler with more detailed format
+        file_handler = logging.FileHandler(log_file, encoding="utf-8")
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(logging.Formatter(log_format))
+        logger.addHandler(file_handler)
+        
+        LOGGER.info("Debug logging enabled - writing to %s", log_file)
     else:
         # Only log to console at ERROR level and above when not in debug mode
         logging.basicConfig(level=logging.ERROR, format="%(levelname)s %(name)s: %(message)s")

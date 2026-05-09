@@ -286,7 +286,11 @@ class IFitBleClient:
         )
         request = build_request(equipment_value, command, payload)
         response = await self._send_request(request)
-        header = parse_command_header(response, command)
+        try:
+            header = parse_command_header(response, command)
+        except ValueError as e:
+            LOGGER.error(f"Failed to parse response for command {command.name}, payload: '{payload.hex()}': {e}")
+            raise 
         return header, response
 
     async def _enable_equipment(self) -> None:
@@ -373,6 +377,7 @@ class IFitBleClient:
                     valid_names = sorted(CHARACTERISTICS.keys())
                     error_msg += f". Valid names are: {', '.join(valid_names)}"
                 raise ValueError(error_msg)
+            LOGGER.info(f"Prepared write for {key} with value {value}")
             writes.append(WriteValue(CHARACTERISTICS[key], value))
         await self.write_and_read(writes, [])
 
