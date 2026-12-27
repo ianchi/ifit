@@ -85,8 +85,8 @@ ifit get AA:BB:CC:DD:EE:FF --json                # JSON output
 
 ```bash
 ifit set AA:BB:CC:DD:EE:FF CODE Kph=5.0          # Set speed to 5 km/h
-ifit set AA:BB:CC:DD:EE:FF CODE Mode=1           # Start treadmill
-ifit set AA:BB:CC:DD:EE:FF CODE Mode=0           # Stop treadmill
+ifit set AA:BB:CC:DD:EE:FF CODE Mode=2           # Start treadmill
+ifit set AA:BB:CC:DD:EE:FF CODE Mode=3           # Stop treadmill
 ifit set AA:BB:CC:DD:EE:FF CODE Kph=8.0 Incline=3.5   # Set multiple values
 ```
 
@@ -167,9 +167,8 @@ Then open your manufacturer's app and connect to the equipment. The tool will in
 ### Quick Workout
 
 ```bash
-# Set initial values and start
-ifit set AA:BB:CC:DD:EE:FF 12345678 Kph=4 Incline=0
-ifit set AA:BB:CC:DD:EE:FF 12345678 Mode=1
+# Start with initial values (Kph is ignored while idle, so set it together with Mode)
+ifit set AA:BB:CC:DD:EE:FF 12345678 Mode=2 Kph=4 Incline=0
 
 # Monitor in another terminal
 ifit monitor AA:BB:CC:DD:EE:FF
@@ -179,7 +178,7 @@ ifit set AA:BB:CC:DD:EE:FF 12345678 Kph=6.5
 ifit set AA:BB:CC:DD:EE:FF 12345678 Incline=2
 
 # Stop when done
-ifit set AA:BB:CC:DD:EE:FF 12345678 Mode=0
+ifit set AA:BB:CC:DD:EE:FF 12345678 Mode=3
 ```
 
 ### Use with Zwift
@@ -219,7 +218,7 @@ ADDR="AA:BB:CC:DD:EE:FF"
 CODE="12345678"
 
 # Warm up
-ifit set $ADDR $CODE Mode=1 Kph=4
+ifit set $ADDR $CODE Mode=2 Kph=4
 sleep 120
 
 # Interval 1
@@ -239,7 +238,7 @@ ifit set $ADDR $CODE Kph=3
 sleep 120
 
 # Stop
-ifit set $ADDR $CODE Mode=0
+ifit set $ADDR $CODE Mode=3
 ```
 
 ## Common Characteristics
@@ -259,7 +258,8 @@ ifit set $ADDR $CODE Mode=0
 
 ## Controlling the equipment
 
-Protocol behaviors confirmed against real treadmill hardware:
+Protocol behaviors confirmed on a ProForm 505 CST treadmill. Other models may differ, for example in supported
+modes, accepted transitions, warmup length and speed limits:
 
 - **Speed is in km/h**, even when the console shows miles. 1 mph is about 1.6 km/h. A `Kph` below the
   equipment's `MinKph` or above its `MaxKph` is rejected.

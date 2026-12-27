@@ -27,4 +27,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Activation-code interception dropped the final BLE chunk, truncating the captured code on all platforms
 - `monitor` showed `N/A` for the default Incline column because it looked up results by the header label instead of the requested characteristic
 - User Guide examples that passed an activation code to `get` and `monitor`, which take no code
-- User Guide `Mode` values were wrong (`0=stopped, 1=running`); documented the real modes and the belt start/stop sequence
+- User Guide `Mode` values were wrong (`0=stopped, 1=running`); documented the real modes and the belt start/stop sequence (tested on a ProForm 505 CST), and corrected the User Guide and CLI help examples
