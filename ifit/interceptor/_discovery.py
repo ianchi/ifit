@@ -585,9 +585,30 @@ class ActivationCodeDiscovery:
                 content_length,
             )
         elif index == EOF_INDEX:
-            # EOF marker may contain command if not previously set
-            if not self._current_command and len(buffer) > COMMAND_OFFSET:
+            # The final chunk still carries payload bytes, not just a marker.
+            # Its content region ends with the request's checksum byte (added by
+            # build_request), which must be dropped before use.
+            content_length = buffer[1]
+            if self._current_command is None:
+                # Single-chunk request: this EOF chunk is also the first part,
+                # so it begins with the 7-byte request header.
                 self._current_command = buffer[COMMAND_OFFSET]
+                self._current_device = buffer[DEVICE_OFFSET]
+                content = buffer[
+                    FIRST_PART_CONTENT_START : CONTINUATION_CONTENT_START + content_length - 1
+                ]
+                if self._current_request_buffer is None:
+                    self._current_request_buffer = bytearray()
+                self._current_request_buffer.extend(content)
+            else:
+                if self._current_request_buffer is None:
+                    LOGGER.warning("EOF message without header, discarding")
+                    return
+                content = buffer[
+                    CONTINUATION_CONTENT_START : CONTINUATION_CONTENT_START + content_length - 1
+                ]
+                self._current_request_buffer.extend(content)
+            LOGGER.debug("EOF: %d content bytes", len(content))
         else:
             # Continuation message
             if self._current_request_buffer is None:

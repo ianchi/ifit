@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import logging
 import sys
 from datetime import datetime
@@ -53,8 +54,8 @@ Examples:
 
   # Writing values
   ifit set AA:BB:CC:DD:EE:FF CODE Kph=5.0      # Set speed to 5 km/h
-  ifit set AA:BB:CC:DD:EE:FF CODE Mode=1       # Start treadmill
-  ifit set AA:BB:CC:DD:EE:FF CODE Mode=0       # Stop treadmill
+  ifit set AA:BB:CC:DD:EE:FF CODE Mode=2       # Start treadmill
+  ifit set AA:BB:CC:DD:EE:FF CODE Mode=3       # Stop treadmill
   ifit set AA:BB:CC:DD:EE:FF CODE Kph=8.0 Incline=3.5
 
   # Monitoring
@@ -126,7 +127,7 @@ Examples:
     set_parser.add_argument("address", help="BLE address of the iFit equipment")
     set_parser.add_argument("code", help="Activation code")
     set_parser.add_argument(
-        "values", nargs="+", help="Key=Value pairs to write (e.g., Kph=5.0 Mode=1)"
+        "values", nargs="+", help="Key=Value pairs to write (e.g., Kph=5.0 Mode=2)"
     )
     set_parser.set_defaults(func=set_values)
 
@@ -181,6 +182,11 @@ Examples:
 
 def main() -> None:
     """Entry point for the iFit CLI."""
+    # Redirected output on Windows defaults to a legacy code page that can't encode ✓/✗
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
     args = _parse_args()
 
     # Configure logging based on --debug flag

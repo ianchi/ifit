@@ -93,7 +93,9 @@ ifit discover-activation 1a2b --timeout 120
 
 - **Linux**: Full support (requires `bless` and BLE permissions)
 - **macOS**: Full support (requires `bless`)
-- **Windows**: Limited support (BLE peripheral mode may not be fully supported)
+- **Windows**: Not implemented. The command exits with an explanation. Use `ifit activate` (brute-force
+  of known codes) instead, or run discovery on Linux or macOS. See
+  [Windows Setup](WINDOWS.md#known-limitations) for the details and what making it work would take.
 
 ## Troubleshooting
 

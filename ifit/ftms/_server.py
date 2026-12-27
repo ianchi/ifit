@@ -111,7 +111,9 @@ class FtmsBleRelay:
         self._config = config
         self._ranges = ranges or FtmsRanges()
         self._loop = loop or asyncio.get_event_loop()
-        self._server = BlessServer(name=config.name, name_overwrite=True)
+        # On Windows, name_overwrite renames the system Bluetooth adapter: it writes to
+        # the registry (needs admin) and restarts the radio, dropping every connected device.
+        self._server = BlessServer(name=config.name, name_overwrite=sys.platform != "win32")
         self._update_task: asyncio.Task[None] | None = None
         self._status_value = bytearray(b"\x00")
         self._control_point_value = bytearray(b"\x00")

@@ -45,10 +45,15 @@ async def _monitor_custom_characteristics(
     while True:
         values = await client.read_characteristics(characteristics)
 
-        # Display values for each requested characteristic
+        # Display values for each requested characteristic. Results are keyed by
+        # the requested characteristic (e.g. "CurrentIncline"), which may differ
+        # from the column header shown to the user (e.g. "Incline").
         row = f"{iteration:>6} | "
-        for char_name in char_names:
-            value = values.get(char_name, "N/A")
+        for char_key, char_name in zip(characteristics, char_names, strict=True):
+            # Results are keyed by characteristic name; an id request falls back
+            # to the header label (which still won't match, as before).
+            lookup = char_key if isinstance(char_key, str) else char_name
+            value = values.get(lookup, "N/A")
             row += f"{_format_value(value)} | "
 
         print(row.rstrip(" |"))

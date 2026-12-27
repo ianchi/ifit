@@ -55,6 +55,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed development guidelines.
 See the [docs/](docs/) directory for detailed documentation:
 
 - [User Guide](docs/USER_GUIDE.md) - Complete command reference and examples
+- [Windows Setup](docs/WINDOWS.md) - Installation, fixes and limitations on Windows
 - [iFit Protocol Structure](docs/IFIT_PROTOCOL.md) - Protocol documentation
 - [FTMS Documentation](docs/FTMS.md) - FTMS relay implementation
 - [Activation Discovery](docs/ACTIVATION_DISCOVERY.md) - Advanced activation code discovery
