@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import platform
 import sys
 
 from ..client import ActivationError, IFitBleClient
@@ -45,6 +46,8 @@ async def run_ftms_relay(args: argparse.Namespace) -> None:
         print(f"Starting FTMS relay server '{args.name}'...")
         await relay.start()
         print("✓ Server running (Ctrl+C to stop)")
+        if sys.platform == "win32":
+            print(f"  Windows advertises the PC name: look for '{platform.node()}' in your app")
         # Block forever; BLE server lifecycle managed by ctrl+c.
         await asyncio.Event().wait()
     except KeyboardInterrupt:

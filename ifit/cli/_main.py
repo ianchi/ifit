@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import logging
 import sys
 from datetime import datetime
@@ -181,6 +182,11 @@ Examples:
 
 def main() -> None:
     """Entry point for the iFit CLI."""
+    # Redirected output on Windows defaults to a legacy code page that can't encode ✓/✗
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
     args = _parse_args()
 
     # Configure logging based on --debug flag

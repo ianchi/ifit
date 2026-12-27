@@ -35,10 +35,12 @@ python = ">=3.11,<3.12"
 bleak = "^2.1.1"
 pydantic = "^2.0.0"
 bless = { version = "^0.3.0", optional = true }
+# Needed by bless on Windows, but missing from its PyPI metadata (only on GitHub)
+pysetupdi = { git = "https://github.com/gwangyi/pysetupdi.git", rev = "4b48c1da115f571e82876ee7659e78ec4d1e2ae9", markers = "sys_platform == 'win32'", optional = true }
 
 [tool.poetry.extras]
-server = ["bless"]
-all = ["bless"]
+server = ["bless", "pysetupdi"]
+all = ["bless", "pysetupdi"]
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.14.14"

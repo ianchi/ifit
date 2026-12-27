@@ -57,6 +57,7 @@ words:
   - pylint
   - pypackages
   - pyproject
+  - pysetupdi
   - pytest
   - pytype
   - pyupgrade
